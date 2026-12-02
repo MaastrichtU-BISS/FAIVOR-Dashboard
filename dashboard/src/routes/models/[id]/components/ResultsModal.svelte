@@ -72,6 +72,30 @@
 
 	// Chart component references for PDF export
 	let radarChartRef: MetricsRadarChart;
+	// Validator sends plots as base64 PNG strings; may be wrapped in a list or object
+	function plotSrc(plot: unknown): string | null {
+		if (!plot) return null;
+		if (typeof plot === 'string') {
+			if (plot.startsWith('data:image')) return plot;
+			return plot.length > 100 ? `data:image/png;base64,${plot}` : null;
+		}
+		if (Array.isArray(plot)) {
+			for (const item of plot) {
+				const src = plotSrc(item);
+				if (src) return src;
+			}
+			return null;
+		}
+		if (typeof plot === 'object') {
+			for (const [k, v] of Object.entries(plot as Record<string, unknown>)) {
+				if (k === 'error') continue;
+				const src = plotSrc(v);
+				if (src) return src;
+			}
+		}
+		return null;
+	}
+
 	let rocChartRef: ROCCurveChart;
 	let prChartRef: PRCurveChart;
 	let reliabilityChartRef: ReliabilityDiagramChart;
@@ -762,7 +786,9 @@
 									{/if}
 
 									<!-- Calibration Curve -->
-									{#if parsedMetrics.threshold_metrics.calibration_curve?.confidence?.length}
+									{#if plotSrc(parsedMetrics.threshold_metrics.calibration_curve)}
+										<!-- rendered as image below -->
+									{:else if parsedMetrics.threshold_metrics.calibration_curve?.confidence?.length}
 										<div class="border-base-300 rounded-xl border p-6">
 											<ReliabilityDiagramChart
 												bind:this={reliabilityChartRef}
@@ -781,6 +807,15 @@
 											</p>
 										</div>
 									{/if}
+									{#each [{ key: 'calibration_curve', title: 'Calibration Curve (Reliability Diagram)' }, { key: 'violin_data', title: 'Predicted Probability Distribution (Violin Plot)' }] as plot}
+										{@const src = plotSrc(parsedMetrics.threshold_metrics[plot.key])}
+										{#if src}
+											<div class="border-base-300 rounded-xl border p-6">
+												<h4 class="mb-3 text-base font-semibold">{plot.title}</h4>
+												<img {src} alt={plot.title} class="mx-auto h-auto max-w-full" />
+											</div>
+										{/if}
+									{/each}
 								{/if}
 							</div>
 						{/if}
