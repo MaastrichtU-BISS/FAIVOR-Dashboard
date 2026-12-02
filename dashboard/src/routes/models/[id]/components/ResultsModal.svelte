@@ -808,18 +808,19 @@
 											/>
 										</div>
 									{/if}
-
-									<!-- Calibration and violin plots (base64 images from validator) -->
-									{#each [{ key: 'calibration_curve', title: 'Calibration Curve (Reliability Diagram)' }, { key: 'violin_data', title: 'Predicted Probability Distribution (Violin Plot)' }] as plot}
-										{@const src = findPlot(metricsData, plot.key)}
-										{#if src}
-											<div class="border-base-300 rounded-xl border p-6">
-												<h4 class="mb-3 text-base font-semibold">{plot.title}</h4>
-												<img {src} alt={plot.title} class="mx-auto h-auto max-w-full" />
-											</div>
-										{/if}
-									{/each}
 								{/if}
+							</div>
+							<div class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+							<!-- Calibration and violin plots (base64 images from validator) -->
+							{#each [{ key: 'calibration_curve', title: 'Calibration Curve (Reliability Diagram)' }, { key: 'violin_data', title: 'Predicted Probability Distribution (Violin Plot)' }] as plot}
+								{@const src = findPlot(metricsData, plot.key)}
+								{#if src}
+									<div class="border-base-300 rounded-xl border p-6">
+										<h4 class="mb-3 text-base font-semibold">{plot.title}</h4>
+										<img {src} alt={plot.title} class="mx-auto h-auto max-w-full" />
+									</div>
+								{/if}
+							{/each}
 							</div>
 						{/if}
 
