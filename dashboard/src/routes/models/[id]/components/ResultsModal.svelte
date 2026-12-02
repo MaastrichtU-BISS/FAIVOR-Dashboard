@@ -5,7 +5,6 @@
 	import type { FullJsonLdModel } from '$lib/stores/models/types';
 	import ROCCurveChart from '$lib/components/charts/ROCCurveChart.svelte';
 	import PRCurveChart from '$lib/components/charts/PRCurveChart.svelte';
-	import ReliabilityDiagramChart from '$lib/components/charts/ReliabilityDiagramChart.svelte';
 	import MetricsRadarChart from '$lib/components/charts/MetricsRadarChart.svelte';
 	import ThresholdMetricsChart from '$lib/components/charts/ThresholdMetricsChart.svelte';
 	import {
@@ -98,7 +97,6 @@
 
 	let rocChartRef: ROCCurveChart;
 	let prChartRef: PRCurveChart;
-	let reliabilityChartRef: ReliabilityDiagramChart;
 	let subgroupChartRefs: Record<string, SubgroupComparisonChart> = {};
 	let calibrationResultsRef: CalibrationResults | undefined;
 
@@ -153,12 +151,11 @@
 					}
 				}
 
-				// Capture reliability diagram
-				if (reliabilityChartRef) {
-					const reliabilityImage = reliabilityChartRef.getImageData();
-					if (reliabilityImage) {
-						chartImages.reliabilityChart = reliabilityImage;
-					}
+				// Calibration plot is a server-rendered image
+				const tm = metricsData?.threshold_metrics ?? metricsData?.overall?.threshold_metrics;
+				const calibrationImage = plotSrc(tm?.calibration_curve);
+				if (calibrationImage) {
+					chartImages.reliabilityChart = calibrationImage;
 				}
 
 				// Capture subgroup charts
@@ -785,28 +782,7 @@
 										</div>
 									{/if}
 
-									<!-- Calibration Curve -->
-									{#if plotSrc(parsedMetrics.threshold_metrics.calibration_curve)}
-										<!-- rendered as image below -->
-									{:else if parsedMetrics.threshold_metrics.calibration_curve?.confidence?.length}
-										<div class="border-base-300 rounded-xl border p-6">
-											<ReliabilityDiagramChart
-												bind:this={reliabilityChartRef}
-												confidence={parsedMetrics.threshold_metrics.calibration_curve.confidence}
-												reliabilities={parsedMetrics.threshold_metrics.calibration_curve
-													.reliabilities ?? []}
-												binCount={parsedMetrics.threshold_metrics.calibration_curve.bin_count ?? []}
-												height={350}
-											/>
-										</div>
-									{:else if parsedMetrics.threshold_metrics.calibration_curve?.error}
-										<div class="border-base-300 rounded-xl border p-6">
-											<h4 class="mb-2 text-base font-semibold">Calibration Curve</h4>
-											<p class="text-base-content/70 text-sm">
-												{parsedMetrics.threshold_metrics.calibration_curve.error}
-											</p>
-										</div>
-									{/if}
+									<!-- Calibration and violin plots (base64 images from validator) -->
 									{#each [{ key: 'calibration_curve', title: 'Calibration Curve (Reliability Diagram)' }, { key: 'violin_data', title: 'Predicted Probability Distribution (Violin Plot)' }] as plot}
 										{@const src = plotSrc(parsedMetrics.threshold_metrics[plot.key])}
 										{#if src}
