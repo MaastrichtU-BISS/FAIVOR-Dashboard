@@ -49,12 +49,8 @@ export interface ComprehensiveMetricsResponse {
       threshold?: number[];
       [metricName: string]: unknown;
     };
-    calibration_curve?: {
-      reliabilities?: number[];
-      confidence?: number[];
-      bin_count?: number[];
-      error?: string;
-    };
+    calibration_curve?: unknown; // base64 PNG
+    violin_data?: unknown; // base64 PNG
   };
   subgroups?: Record<string, any>;
 }

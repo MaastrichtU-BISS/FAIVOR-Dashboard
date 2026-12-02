@@ -5,7 +5,6 @@
 	import type { FullJsonLdModel } from '$lib/stores/models/types';
 	import ROCCurveChart from '$lib/components/charts/ROCCurveChart.svelte';
 	import PRCurveChart from '$lib/components/charts/PRCurveChart.svelte';
-	import ReliabilityDiagramChart from '$lib/components/charts/ReliabilityDiagramChart.svelte';
 	import MetricsRadarChart from '$lib/components/charts/MetricsRadarChart.svelte';
 	import ThresholdMetricsChart from '$lib/components/charts/ThresholdMetricsChart.svelte';
 	import {
@@ -72,9 +71,32 @@
 
 	// Chart component references for PDF export
 	let radarChartRef: MetricsRadarChart;
+	// Validator sends plots as base64 PNG strings; may be wrapped in a list or object
+	function plotSrc(plot: unknown): string | null {
+		if (!plot) return null;
+		if (typeof plot === 'string') {
+			if (plot.startsWith('data:image')) return plot;
+			return plot.length > 100 ? `data:image/png;base64,${plot}` : null;
+		}
+		if (Array.isArray(plot)) {
+			for (const item of plot) {
+				const src = plotSrc(item);
+				if (src) return src;
+			}
+			return null;
+		}
+		if (typeof plot === 'object') {
+			for (const [k, v] of Object.entries(plot as Record<string, unknown>)) {
+				if (k === 'error') continue;
+				const src = plotSrc(v);
+				if (src) return src;
+			}
+		}
+		return null;
+	}
+
 	let rocChartRef: ROCCurveChart;
 	let prChartRef: PRCurveChart;
-	let reliabilityChartRef: ReliabilityDiagramChart;
 	let subgroupChartRefs: Record<string, SubgroupComparisonChart> = {};
 	let calibrationResultsRef: CalibrationResults | undefined;
 
@@ -129,12 +151,15 @@
 					}
 				}
 
-				// Capture reliability diagram
-				if (reliabilityChartRef) {
-					const reliabilityImage = reliabilityChartRef.getImageData();
-					if (reliabilityImage) {
-						chartImages.reliabilityChart = reliabilityImage;
-					}
+				// Calibration plot is a server-rendered image
+				const tm = metricsData?.threshold_metrics ?? metricsData?.overall?.threshold_metrics;
+				const calibrationImage = plotSrc(tm?.calibration_curve);
+				if (calibrationImage) {
+					chartImages.reliabilityChart = calibrationImage;
+				}
+				const violinImage = plotSrc(tm?.violin_data);
+				if (violinImage) {
+					chartImages.violinChart = violinImage;
 				}
 
 				// Capture subgroup charts
@@ -761,26 +786,16 @@
 										</div>
 									{/if}
 
-									<!-- Calibration Curve -->
-									{#if parsedMetrics.threshold_metrics.calibration_curve?.confidence?.length}
-										<div class="border-base-300 rounded-xl border p-6">
-											<ReliabilityDiagramChart
-												bind:this={reliabilityChartRef}
-												confidence={parsedMetrics.threshold_metrics.calibration_curve.confidence}
-												reliabilities={parsedMetrics.threshold_metrics.calibration_curve
-													.reliabilities ?? []}
-												binCount={parsedMetrics.threshold_metrics.calibration_curve.bin_count ?? []}
-												height={350}
-											/>
-										</div>
-									{:else if parsedMetrics.threshold_metrics.calibration_curve?.error}
-										<div class="border-base-300 rounded-xl border p-6">
-											<h4 class="mb-2 text-base font-semibold">Calibration Curve</h4>
-											<p class="text-base-content/70 text-sm">
-												{parsedMetrics.threshold_metrics.calibration_curve.error}
-											</p>
-										</div>
-									{/if}
+									<!-- Calibration and violin plots (base64 images from validator) -->
+									{#each [{ key: 'calibration_curve', title: 'Calibration Curve (Reliability Diagram)' }, { key: 'violin_data', title: 'Predicted Probability Distribution (Violin Plot)' }] as plot}
+										{@const src = plotSrc(parsedMetrics.threshold_metrics[plot.key])}
+										{#if src}
+											<div class="border-base-300 rounded-xl border p-6">
+												<h4 class="mb-3 text-base font-semibold">{plot.title}</h4>
+												<img {src} alt={plot.title} class="mx-auto h-auto max-w-full" />
+											</div>
+										{/if}
+									{/each}
 								{/if}
 							</div>
 						{/if}
