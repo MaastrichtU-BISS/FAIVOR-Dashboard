@@ -157,6 +157,10 @@
 				if (calibrationImage) {
 					chartImages.reliabilityChart = calibrationImage;
 				}
+				const violinImage = plotSrc(tm?.violin_data);
+				if (violinImage) {
+					chartImages.violinChart = violinImage;
+				}
 
 				// Capture subgroup charts
 				if (Object.keys(subgroupChartRefs).length > 0) {

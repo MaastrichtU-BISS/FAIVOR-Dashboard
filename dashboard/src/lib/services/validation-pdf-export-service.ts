@@ -19,6 +19,7 @@ export interface ChartImages {
   prChart?: string;
   thresholdCharts?: Record<string, string>;
   reliabilityChart?: string;
+  violinChart?: string;
   subgroupCharts?: Record<string, string>;
   calibrationCharts?: Record<string, string>;
 }
@@ -685,6 +686,21 @@ export class ValidationPDFExportService {
       );
     }
 
+    if (chartImages.violinChart) {
+      if (yPosition > this.PAGE_HEIGHT - this.CHART_HEIGHT - 30) {
+        doc.addPage();
+        yPosition = this.MARGIN;
+      }
+      yPosition = this.addChartImage(
+        doc,
+        chartImages.violinChart,
+        'Predicted Probability Distribution (Violin Plot)',
+        yPosition,
+        this.CONTENT_WIDTH,
+        this.CHART_HEIGHT
+      );
+    }
+
     if (chartImages.thresholdCharts && Object.keys(chartImages.thresholdCharts).length > 0) {
       const entries = Object.entries(chartImages.thresholdCharts);
       const chartWidth = this.CHART_WIDTH;
@@ -763,15 +779,13 @@ export class ValidationPDFExportService {
     doc.text(title, this.MARGIN, yPosition);
     yPosition += 5;
 
-    doc.addImage(
-      imageData,
-      'PNG',
-      this.MARGIN,
-      yPosition,
-      width,
-      height
-    );
-    yPosition += height + 10;
+    // Fit within the box while keeping the image's aspect ratio
+    const props = doc.getImageProperties(imageData);
+    const scale = Math.min(width / props.width, height / props.height);
+    const drawWidth = props.width * scale;
+    const drawHeight = props.height * scale;
+    doc.addImage(imageData, 'PNG', this.MARGIN, yPosition, drawWidth, drawHeight);
+    yPosition += drawHeight + 10;
 
     return yPosition;
   }
