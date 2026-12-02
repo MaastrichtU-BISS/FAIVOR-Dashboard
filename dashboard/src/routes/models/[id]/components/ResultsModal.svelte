@@ -95,6 +95,30 @@
 		return null;
 	}
 
+	// Find a plot by key anywhere in the metrics payload (nesting differs between stored formats)
+	function findPlot(data: unknown, key: string, depth = 0): string | null {
+		if (!data || typeof data !== 'object' || depth > 6) return null;
+		const obj = data as Record<string, unknown>;
+		if (key in obj) {
+			const src = plotSrc(obj[key]);
+			if (src) return src;
+		}
+		for (const v of Object.values(obj)) {
+			if (typeof v === 'string' && v.trim().startsWith('{') && v.includes(key)) {
+				try {
+					const found = findPlot(JSON.parse(v), key, depth + 1);
+					if (found) return found;
+				} catch {
+					/* not JSON */
+				}
+			} else if (v && typeof v === 'object') {
+				const found = findPlot(v, key, depth + 1);
+				if (found) return found;
+			}
+		}
+		return null;
+	}
+
 	let rocChartRef: ROCCurveChart;
 	let prChartRef: PRCurveChart;
 	let subgroupChartRefs: Record<string, SubgroupComparisonChart> = {};
@@ -152,12 +176,11 @@
 				}
 
 				// Calibration plot is a server-rendered image
-				const tm = metricsData?.threshold_metrics ?? metricsData?.overall?.threshold_metrics;
-				const calibrationImage = plotSrc(tm?.calibration_curve);
+				const calibrationImage = findPlot(metricsData, 'calibration_curve');
 				if (calibrationImage) {
 					chartImages.reliabilityChart = calibrationImage;
 				}
-				const violinImage = plotSrc(tm?.violin_data);
+				const violinImage = findPlot(metricsData, 'violin_data');
 				if (violinImage) {
 					chartImages.violinChart = violinImage;
 				}
@@ -788,7 +811,7 @@
 
 									<!-- Calibration and violin plots (base64 images from validator) -->
 									{#each [{ key: 'calibration_curve', title: 'Calibration Curve (Reliability Diagram)' }, { key: 'violin_data', title: 'Predicted Probability Distribution (Violin Plot)' }] as plot}
-										{@const src = plotSrc(parsedMetrics.threshold_metrics[plot.key])}
+										{@const src = findPlot(metricsData, plot.key)}
 										{#if src}
 											<div class="border-base-300 rounded-xl border p-6">
 												<h4 class="mb-3 text-base font-semibold">{plot.title}</h4>
